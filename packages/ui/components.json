@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "zinc",
+    "cssVariables": true
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@alexa-medika/ui/components",
+    "utils": "@alexa-medika/ui/lib/utils",
+    "ui": "@alexa-medika/ui/components",
+    "lib": "@alexa-medika/ui/lib",
+    "hooks": "@alexa-medika/ui/hooks"
+  }
+}

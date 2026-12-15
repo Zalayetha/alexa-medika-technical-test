@@ -7,7 +7,7 @@ Alexa Medika Dashboard help business owner and manager to take a decision for th
 - Tanstack Start (Typescript)
 - Hono (Typescript)
 - PostgreSQL 
-- Drizzle ORM
+- Drizzle
 - Docker
 - ShadCN
 

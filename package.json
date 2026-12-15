@@ -1,0 +1,38 @@
+{
+  "name": "alexa-medika-technical-test",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@alexa-medika/api",
+    "dev:web": "turbo run dev --filter=@alexa-medika/web",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "db:generate": "turbo run db:generate --filter=@alexa-medika/db",
+    "db:migrate": "turbo run db:migrate --filter=@alexa-medika/db",
+    "db:seed": "turbo run db:seed --filter=@alexa-medika/db",
+    "db:studio": "turbo run db:studio --filter=@alexa-medika/db",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": false,
+  "tabWidth": 2,
+  "trailingComma": "all",
+  "printWidth": 100,
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/.output/**",
+    "**/.vinxi/**",
+    "**/.tanstack/**",
+    "**/.turbo/**",
+    "**/routeTree.gen.ts",
+    "**/pnpm-lock.yaml",
+    "**/database/*.sql",
+    "docs/**"
+  ]
+}
