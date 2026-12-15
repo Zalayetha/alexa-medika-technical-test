@@ -1,0 +1,43 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "tui",
+  "globalEnv": [
+    "NODE_ENV",
+    "API_PORT",
+    "WEB_PORT",
+    "VITE_API_URL",
+    "API_INTERNAL_URL",
+    "CORS_ORIGIN",
+    "DATABASE_URL",
+    "DATABASE_MIGRATION_URL",
+    "JWT_SECRET",
+    "JWT_EXPIRES_IN",
+    "COOKIE_SECURE"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".output/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "db:generate": {
+      "cache": false
+    },
+    "db:migrate": {
+      "cache": false
+    },
+    "db:seed": {
+      "cache": false
+    },
+    "db:studio": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
