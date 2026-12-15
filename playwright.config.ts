@@ -23,13 +23,13 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: "pnpm dev:api",
+          command: "pnpm --filter @alexa-medika/api dev",
           url: "http://localhost:3001/api/v1/health",
           reuseExistingServer: !process.env.CI,
           timeout: 30_000,
         },
         {
-          command: "pnpm dev:web",
+          command: "pnpm --filter @alexa-medika/web dev",
           url: baseURL,
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
