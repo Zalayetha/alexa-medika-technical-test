@@ -27,10 +27,25 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@alexa-medika/ui";
-import { useNavigate } from "@tanstack/react-router";
-import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Search, Users } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DeleteUserDialog } from "@/components/delete-user-dialog";
+import { UserFormDialog } from "@/components/user-form-dialog";
 import { formatInteger, formatOfficeLabel } from "@/lib/format";
 import { fetchUsers, type UsersListResult } from "@/lib/users-client";
 
@@ -41,6 +56,12 @@ interface UsersTableSectionProps {
 interface RequestState {
   requestKey: string;
   result: UsersListResult;
+}
+
+interface FormDialogState {
+  open: boolean;
+  mode: "create" | "edit";
+  user: UserSummary | null;
 }
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -54,7 +75,11 @@ const PERMISSION_BADGES: ReadonlyArray<{ key: keyof Permissions; label: string }
   { key: "canManageUsers", label: "Users" },
 ];
 
-function createUserColumns(currentUserId: string): ColumnDef<UserSummary>[] {
+function createUserColumns(
+  currentUserId: string,
+  onEdit: (user: UserSummary) => void,
+  onDelete: (user: UserSummary) => void,
+): ColumnDef<UserSummary>[] {
   return [
     {
       accessorKey: "email",
@@ -121,11 +146,72 @@ function createUserColumns(currentUserId: string): ColumnDef<UserSummary>[] {
         skeletonClassName: "h-5 w-44 rounded-full",
       } satisfies DataTableColumnMeta,
     },
+    {
+      id: "actions",
+      enableSorting: false,
+      header: "Action",
+      cell: ({ row }) => {
+        const target = row.original;
+        const isCurrentUser = target.id === currentUserId;
+
+        return (
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`Edit ${target.email}`}
+              onClick={() => onEdit(target)}
+            >
+              <Pencil className="size-3.5" />
+              Edit
+            </Button>
+
+            {isCurrentUser ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0} className="inline-flex">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled
+                      aria-label={`Delete ${target.email}`}
+                      className="pointer-events-none"
+                    >
+                      <Trash2 className="size-3.5" />
+                      Delete
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">You cannot delete your own account</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Delete ${target.email}`}
+                onClick={() => onDelete(target)}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="size-3.5" />
+                Delete
+              </Button>
+            )}
+          </div>
+        );
+      },
+      meta: {
+        skeletonClassName: "h-8 w-36",
+      } satisfies DataTableColumnMeta,
+    },
   ];
 }
 
 export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
   const navigate = useNavigate();
+  const router = useRouter();
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [officeFilter, setOfficeFilter] = useState<"all" | Office>("all");
@@ -134,8 +220,33 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
     pageSize: DEFAULT_PAGE_SIZE,
   });
   const [attempt, setAttempt] = useState(0);
+  const [formDialog, setFormDialog] = useState<FormDialogState>({
+    open: false,
+    mode: "create",
+    user: null,
+  });
+  const [deletingUser, setDeletingUser] = useState<UserSummary | null>(null);
 
-  const columns = useMemo(() => createUserColumns(currentUserId), [currentUserId]);
+  const handleOpenCreate = useCallback(() => {
+    setFormDialog({ open: true, mode: "create", user: null });
+  }, []);
+
+  const handleOpenEdit = useCallback((user: UserSummary) => {
+    setFormDialog({ open: true, mode: "edit", user });
+  }, []);
+
+  const handleOpenDelete = useCallback((user: UserSummary) => {
+    setDeletingUser(user);
+  }, []);
+
+  const handleUnauthorized = useCallback(() => {
+    void navigate({ to: "/login", replace: true });
+  }, [navigate]);
+
+  const columns = useMemo(
+    () => createUserColumns(currentUserId, handleOpenEdit, handleOpenDelete),
+    [currentUserId, handleOpenEdit, handleOpenDelete],
+  );
 
   useEffect(() => {
     const nextSearch = searchInput.trim();
@@ -177,7 +288,7 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
       }
 
       if (!result.ok && result.status === 401) {
-        void navigate({ to: "/login", replace: true });
+        handleUnauthorized();
         return;
       }
 
@@ -189,7 +300,7 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
     return () => {
       controller.abort();
     };
-  }, [debouncedSearch, officeParam, page, pagination.pageSize, requestKey, navigate]);
+  }, [debouncedSearch, officeParam, page, pagination.pageSize, requestKey, handleUnauthorized]);
 
   const isLoading = requestState?.requestKey !== requestKey;
   const activeResult = isLoading ? null : requestState.result;
@@ -220,6 +331,27 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
     setDebouncedSearch("");
     setOfficeFilter("all");
     setPagination((current) => ({ ...current, pageIndex: 0 }));
+  }
+
+  function handleFormSuccess(savedUser: UserSummary) {
+    setFormDialog((current) => ({ ...current, open: false }));
+    setAttempt((count) => count + 1);
+    if (savedUser.id === currentUserId) {
+      void router.invalidate();
+    }
+  }
+
+  function handleDeleteSuccess() {
+    setDeletingUser(null);
+    const currentRowCount = data?.data.length ?? 0;
+    if (currentRowCount <= 1 && pagination.pageIndex > 0) {
+      setPagination((current) => ({
+        ...current,
+        pageIndex: Math.max(0, current.pageIndex - 1),
+      }));
+    } else {
+      setAttempt((count) => count + 1);
+    }
   }
 
   const totalItems = data?.pagination.totalItems ?? 0;
@@ -253,157 +385,187 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
   );
 
   return (
-    <Card>
-      <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h2 id="users-table-heading" className="text-base leading-none font-semibold">
-            Users
-          </h2>
-          <CardDescription>
-            Registered dashboard accounts, office assignments, and menu permissions
-          </CardDescription>
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-[260px]">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Search by email..."
-              aria-label="Search users"
-              className="pl-8"
-            />
+    <>
+      <Card>
+        <CardHeader className="gap-4">
+          <div className="space-y-1">
+            <h2 id="users-table-heading" className="text-base leading-none font-semibold">
+              Users
+            </h2>
+            <CardDescription>
+              Registered dashboard accounts, office assignments, and menu permissions
+            </CardDescription>
           </div>
 
-          <Select value={officeFilter} onValueChange={handleOfficeChange}>
-            <SelectTrigger aria-label="Filter by office" className="w-full sm:w-[165px]">
-              <SelectValue placeholder="All Offices" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Offices</SelectItem>
-              {OFFICES.map((office) => (
-                <SelectItem key={office} value={office}>
-                  {formatOfficeLabel(office)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </CardHeader>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-[240px]">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search by email..."
+                  aria-label="Search users"
+                  className="pl-8"
+                />
+              </div>
 
-      <CardContent>
-        {activeResult && !activeResult.ok ? (
-          <Alert variant="destructive">
-            <AlertCircle className="size-4" />
-            <AlertTitle>Unable to load users</AlertTitle>
-            <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <span>{activeResult.message}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setAttempt((count) => count + 1)}
-                className="w-fit"
-              >
-                <RefreshCw className="size-4" />
-                Retry
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <DataTable
-            columns={columns}
-            data={data?.data ?? []}
-            ariaLabelledBy="users-table-heading"
-            manualPagination
-            pageCount={totalPages}
-            pagination={pagination}
-            onPaginationChange={setPagination}
-            isLoading={isLoading}
-            skeletonRowCount={Math.min(pagination.pageSize, 5)}
-            emptyState={emptyState}
-            tableClassName="min-w-[640px]"
-          />
-        )}
-      </CardContent>
-
-      {!activeResult || activeResult.ok ? (
-        <CardFooter className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {isLoading ? (
-              <Skeleton className="inline-block h-4 w-40 align-middle" />
-            ) : totalItems === 0 ? (
-              "Showing 0 users"
-            ) : (
-              `Showing ${formatInteger(rangeStart)}–${formatInteger(rangeEnd)} of ${formatInteger(totalItems)} users`
-            )}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Rows per page</span>
-              <Select value={String(pagination.pageSize)} onValueChange={handlePageSizeChange}>
-                <SelectTrigger aria-label="Rows per page" className="h-8 w-[72px]">
-                  <SelectValue />
+              <Select value={officeFilter} onValueChange={handleOfficeChange}>
+                <SelectTrigger aria-label="Filter by office" className="w-full sm:w-[155px]">
+                  <SelectValue placeholder="All Offices" />
                 </SelectTrigger>
                 <SelectContent>
-                  {PAGE_SIZE_OPTIONS.map((size) => (
-                    <SelectItem key={size} value={String(size)}>
-                      {size}
+                  <SelectItem value="all">All Offices</SelectItem>
+                  {OFFICES.map((office) => (
+                    <SelectItem key={office} value={office}>
+                      {formatOfficeLabel(office)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {isLoading ? (
-                <Skeleton className="inline-block h-4 w-24 align-middle" />
-              ) : (
-                `Page ${formatInteger(totalPages === 0 ? 0 : page)} of ${formatInteger(totalPages)}`
-              )}
-            </span>
-
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoading || page <= 1}
-                onClick={() =>
-                  setPagination((current) => ({
-                    ...current,
-                    pageIndex: Math.max(0, current.pageIndex - 1),
-                  }))
-                }
-              >
-                <ChevronLeft className="size-4" />
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoading || totalPages === 0 || page >= totalPages}
-                onClick={() =>
-                  setPagination((current) => ({
-                    ...current,
-                    pageIndex: current.pageIndex + 1,
-                  }))
-                }
-              >
-                Next
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
+            <Button type="button" onClick={handleOpenCreate} className="w-full sm:w-auto">
+              <Plus className="size-4" />
+              Add User
+            </Button>
           </div>
-        </CardFooter>
-      ) : null}
-    </Card>
+        </CardHeader>
+
+        <CardContent>
+          {activeResult && !activeResult.ok ? (
+            <Alert variant="destructive">
+              <AlertCircle className="size-4" />
+              <AlertTitle>Unable to load users</AlertTitle>
+              <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <span>{activeResult.message}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAttempt((count) => count + 1)}
+                  className="w-fit"
+                >
+                  <RefreshCw className="size-4" />
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={data?.data ?? []}
+              ariaLabelledBy="users-table-heading"
+              manualPagination
+              pageCount={totalPages}
+              pagination={pagination}
+              onPaginationChange={setPagination}
+              isLoading={isLoading}
+              skeletonRowCount={Math.min(pagination.pageSize, 5)}
+              emptyState={emptyState}
+              tableClassName="min-w-[740px]"
+            />
+          )}
+        </CardContent>
+
+        {!activeResult || activeResult.ok ? (
+          <CardFooter className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {isLoading ? (
+                <Skeleton className="inline-block h-4 w-40 align-middle" />
+              ) : totalItems === 0 ? (
+                "Showing 0 users"
+              ) : (
+                `Showing ${formatInteger(rangeStart)}–${formatInteger(rangeEnd)} of ${formatInteger(totalItems)} users`
+              )}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Rows per page</span>
+                <Select value={String(pagination.pageSize)} onValueChange={handlePageSizeChange}>
+                  <SelectTrigger aria-label="Rows per page" className="h-8 w-[72px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAGE_SIZE_OPTIONS.map((size) => (
+                      <SelectItem key={size} value={String(size)}>
+                        {size}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {isLoading ? (
+                  <Skeleton className="inline-block h-4 w-24 align-middle" />
+                ) : (
+                  `Page ${formatInteger(totalPages === 0 ? 0 : page)} of ${formatInteger(totalPages)}`
+                )}
+              </span>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoading || page <= 1}
+                  onClick={() =>
+                    setPagination((current) => ({
+                      ...current,
+                      pageIndex: Math.max(0, current.pageIndex - 1),
+                    }))
+                  }
+                >
+                  <ChevronLeft className="size-4" />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoading || totalPages === 0 || page >= totalPages}
+                  onClick={() =>
+                    setPagination((current) => ({
+                      ...current,
+                      pageIndex: current.pageIndex + 1,
+                    }))
+                  }
+                >
+                  Next
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            </div>
+          </CardFooter>
+        ) : null}
+      </Card>
+
+      <UserFormDialog
+        open={formDialog.open}
+        onOpenChange={(open) => setFormDialog((current) => ({ ...current, open }))}
+        mode={formDialog.mode}
+        user={formDialog.user}
+        currentUserId={currentUserId}
+        onSuccess={handleFormSuccess}
+        onUnauthorized={handleUnauthorized}
+      />
+
+      <DeleteUserDialog
+        user={deletingUser}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeletingUser(null);
+          }
+        }}
+        onSuccess={handleDeleteSuccess}
+        onUnauthorized={handleUnauthorized}
+      />
+    </>
   );
 }

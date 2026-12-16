@@ -212,4 +212,232 @@ test.describe("User Management Data Table (/users)", () => {
     await page.getByRole("searchbox", { name: /search users/i }).fill("superadmin");
     await expect(page).toHaveURL(/\/login/);
   });
+
+  test("creates a user via Dialog with validation, duplicate 409 handling, and immediate login", async ({
+    page,
+  }) => {
+    await loginAs(page, "superadmin@alexamedika.com");
+    await page.goto("/users", { waitUntil: "networkidle" });
+
+    const uniqueEmail = `e2e.create.${Date.now()}@test.alexamedika.local`;
+    let createdUserId: string | null = null;
+
+    try {
+      await page.getByRole("button", { name: /add user/i }).click();
+      const dialog = page.getByRole("dialog", { name: "Add User" });
+      await expect(dialog).toBeVisible();
+
+      // Client-side validation: invalid email & short password keep dialog open
+      await dialog.getByLabel("Email").fill("invalid-email");
+      await dialog.getByLabel("Password").fill("short");
+      await dialog.getByRole("button", { name: "Create User" }).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+      await expect(dialog.getByLabel("Password")).toHaveAttribute("aria-invalid", "true");
+
+      // Server-side 409 EMAIL_ALREADY_EXISTS stays inline without closing dialog
+      await dialog.getByLabel("Email").fill("user2@alexamedika.com");
+      await dialog.getByLabel("Password").fill("StrongPass123!");
+      await dialog.getByRole("button", { name: "Create User" }).click();
+      await expect(dialog.getByRole("alert")).toContainText(/already exists/i);
+      await expect(dialog).toBeVisible();
+
+      // Valid creation with Charts permission and Jakarta office
+      await dialog.getByLabel("Email").fill(uniqueEmail);
+      await dialog.getByLabel("Password").fill("StrongPass123!");
+      await dialog.getByRole("checkbox", { name: /view charts/i }).click();
+      await dialog.getByRole("checkbox", { name: "Jakarta" }).click();
+
+      const createResponsePromise = page.waitForResponse(
+        (res) => res.url().includes("/api/v1/users") && res.request().method() === "POST",
+      );
+      await dialog.getByRole("button", { name: "Create User" }).click();
+      const createRes = await createResponsePromise;
+      expect(createRes.status()).toBe(201);
+      const createJson = (await createRes.json()) as { user: { id: string } };
+      createdUserId = createJson.user.id;
+
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText("Showing 1–5 of 5 users")).toBeVisible();
+      const newRow = page.getByRole("row", { name: new RegExp(uniqueEmail) });
+      await expect(newRow).toContainText("Jakarta");
+      await expect(newRow).toContainText("Charts");
+
+      // Newly created user can immediately log in with configured RBAC and Jakarta-only scope
+      const loginRes = await page.request.post(`${API_BASE_URL}/api/v1/auth/login`, {
+        data: { email: uniqueEmail, password: "StrongPass123!" },
+      });
+      expect(loginRes.status()).toBe(200);
+
+      const summaryRes = await page.request.get(`${API_BASE_URL}/api/v1/sales/summary`);
+      expect(summaryRes.status()).toBe(200);
+      const summaryJson = (await summaryRes.json()) as {
+        byOffice: Array<{ officeCode: string }>;
+      };
+      expect(summaryJson.byOffice.map((o) => o.officeCode)).toEqual(["jakarta"]);
+
+      const tableRes = await page.request.get(`${API_BASE_URL}/api/v1/sales`);
+      expect(tableRes.status()).toBe(403);
+    } finally {
+      if (createdUserId) {
+        await loginAs(page, "superadmin@alexamedika.com");
+        await page.request.delete(`${API_BASE_URL}/api/v1/users/${createdUserId}`);
+      }
+    }
+  });
+
+  test("edits a user (preserving/rotating password, clearing offices) and enforces self-protection UX", async ({
+    page,
+  }) => {
+    await loginAs(page, "superadmin@alexamedika.com");
+
+    const initialEmail = `e2e.edit.${Date.now()}@test.alexamedika.local`;
+    const renamedEmail = `e2e.edited.${Date.now()}@test.alexamedika.local`;
+    let targetUserId: string | null = null;
+
+    try {
+      const createRes = await page.request.post(`${API_BASE_URL}/api/v1/users`, {
+        data: {
+          email: initialEmail,
+          password: "InitialPassword123!",
+          permissions: { canViewCharts: true, canViewTable: false },
+          offices: ["jakarta"],
+        },
+      });
+      expect(createRes.status()).toBe(201);
+      targetUserId = ((await createRes.json()) as { user: { id: string } }).user.id;
+
+      await page.goto("/users", { waitUntil: "networkidle" });
+
+      // Self-protection UX on Superadmin's own row: Delete button disabled with tooltip
+      const superadminDeleteBtn = page.getByRole("button", {
+        name: "Delete superadmin@alexamedika.com",
+      });
+      await expect(superadminDeleteBtn).toBeDisabled();
+      await superadminDeleteBtn.locator("..").focus();
+      await expect(
+        page.getByRole("tooltip", { name: "You cannot delete your own account" }),
+      ).toBeVisible();
+
+      // Self-protection UX on Edit dialog: Manage Users checkbox disabled with explanation
+      await page.getByRole("button", { name: "Edit superadmin@alexamedika.com" }).click();
+      const selfDialog = page.getByRole("dialog", { name: "Edit User" });
+      await expect(selfDialog).toBeVisible();
+      await expect(selfDialog.getByRole("checkbox", { name: /manage users/i })).toBeDisabled();
+      await expect(
+        selfDialog.getByText("You cannot revoke your own User Management permission."),
+      ).toBeVisible();
+      await selfDialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(selfDialog).toHaveCount(0);
+
+      // Edit target user without password: rename email, flip permissions, clear offices -> []
+      await page.getByRole("button", { name: `Edit ${initialEmail}` }).click();
+      const editDialog = page.getByRole("dialog", { name: "Edit User" });
+      await expect(editDialog).toBeVisible();
+      await expect(editDialog.getByLabel("Email")).toHaveValue(initialEmail);
+      await expect(editDialog.getByLabel("New Password (optional)")).toHaveValue("");
+      await expect(editDialog.getByRole("checkbox", { name: /view charts/i })).toBeChecked();
+      await expect(editDialog.getByRole("checkbox", { name: "Jakarta" })).toBeChecked();
+
+      await editDialog.getByLabel("Email").fill(renamedEmail);
+      await editDialog.getByRole("checkbox", { name: /view charts/i }).click();
+      await editDialog.getByRole("checkbox", { name: /view table/i }).click();
+      await editDialog.getByRole("checkbox", { name: "Jakarta" }).click();
+      await editDialog.getByRole("button", { name: "Save Changes" }).click();
+      await expect(editDialog).toHaveCount(0);
+
+      const updatedRow = page.getByRole("row", { name: new RegExp(renamedEmail) });
+      await expect(updatedRow).toContainText("Table");
+      await expect(updatedRow).not.toContainText("Charts");
+      await expect(updatedRow).toContainText("None");
+
+      // Original password still works because password field was left blank
+      const oldPassLogin = await page.request.post(`${API_BASE_URL}/api/v1/auth/login`, {
+        data: { email: renamedEmail, password: "InitialPassword123!" },
+      });
+      expect(oldPassLogin.status()).toBe(200);
+
+      // Re-login as Superadmin and rotate the target user's password
+      await loginAs(page, "superadmin@alexamedika.com");
+      await page.getByRole("button", { name: `Edit ${renamedEmail}` }).click();
+      const rotateDialog = page.getByRole("dialog", { name: "Edit User" });
+      await rotateDialog.getByLabel("New Password (optional)").fill("RotatedPass123!");
+      await rotateDialog.getByRole("button", { name: "Save Changes" }).click();
+      await expect(rotateDialog).toHaveCount(0);
+
+      const stalePassLogin = await page.request.post(`${API_BASE_URL}/api/v1/auth/login`, {
+        data: { email: renamedEmail, password: "InitialPassword123!" },
+      });
+      expect(stalePassLogin.status()).toBe(401);
+
+      const rotatedPassLogin = await page.request.post(`${API_BASE_URL}/api/v1/auth/login`, {
+        data: { email: renamedEmail, password: "RotatedPass123!" },
+      });
+      expect(rotatedPassLogin.status()).toBe(200);
+    } finally {
+      if (targetUserId) {
+        await loginAs(page, "superadmin@alexamedika.com");
+        await page.request.delete(`${API_BASE_URL}/api/v1/users/${targetUserId}`);
+      }
+    }
+  });
+
+  test("deletes a user via AlertDialog, invalidates login, and steps back a page when deleting the last row on page 2", async ({
+    page,
+  }) => {
+    await loginAs(page, "superadmin@alexamedika.com");
+
+    const createdIds: string[] = [];
+    const runId = Date.now();
+    const lastUserEmail = `e2e.del.${runId}.7@test.alexamedika.local`;
+
+    try {
+      // Create 7 temp users -> 11 total -> page 2 has solely lastUserEmail
+      for (let i = 1; i <= 7; i += 1) {
+        const res = await page.request.post(`${API_BASE_URL}/api/v1/users`, {
+          data: {
+            email: `e2e.del.${runId}.${i}@test.alexamedika.local`,
+            password: "Password123!",
+            offices: ["jakarta"],
+          },
+        });
+        expect(res.status()).toBe(201);
+        const body = (await res.json()) as { user: { id: string } };
+        createdIds.push(body.user.id);
+      }
+
+      await page.goto("/users", { waitUntil: "networkidle" });
+      await expect(page.getByText("Page 1 of 2")).toBeVisible();
+
+      // Navigate to page 2 (sole row is lastUserEmail)
+      await page.getByRole("button", { name: /^next$/i }).click();
+      await expect(page.getByText("Page 2 of 2")).toBeVisible();
+      await expect(page.getByText("Showing 11–11 of 11 users")).toBeVisible();
+
+      // Open AlertDialog and confirm deletion
+      await page.getByRole("button", { name: `Delete ${lastUserEmail}` }).click();
+      const alertDialog = page.getByRole("alertdialog", { name: "Delete User" });
+      await expect(alertDialog).toBeVisible();
+      await expect(alertDialog).toContainText(lastUserEmail);
+
+      await alertDialog.getByRole("button", { name: "Delete User" }).click();
+      await expect(alertDialog).toHaveCount(0);
+
+      // Automatically steps back to Page 1 of 1 showing 10 users
+      await expect(page.getByText("Page 1 of 1")).toBeVisible();
+      await expect(page.getByText("Showing 1–10 of 10 users")).toBeVisible();
+      await expect(page.getByRole("table", { name: "Users" })).not.toContainText(lastUserEmail);
+
+      // Deleted user can no longer log in
+      const deletedLogin = await page.request.post(`${API_BASE_URL}/api/v1/auth/login`, {
+        data: { email: lastUserEmail, password: "Password123!" },
+      });
+      expect(deletedLogin.status()).toBe(401);
+    } finally {
+      await loginAs(page, "superadmin@alexamedika.com");
+      for (const id of createdIds) {
+        await page.request.delete(`${API_BASE_URL}/api/v1/users/${id}`);
+      }
+    }
+  });
 });

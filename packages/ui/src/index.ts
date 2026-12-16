@@ -1,5 +1,19 @@
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogOverlay,
+  AlertDialogPortal,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "./components/alert-dialog";
+export {
   Avatar,
   AvatarBadge,
   AvatarFallback,
@@ -27,11 +41,24 @@ export {
   ChartTooltip,
   ChartTooltipContent,
 } from "./components/chart";
+export { Checkbox } from "./components/checkbox";
 export {
   DataTable,
   DataTableColumnHeader,
   type DataTableColumnMeta,
 } from "./components/data-table";
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from "./components/dialog";
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
