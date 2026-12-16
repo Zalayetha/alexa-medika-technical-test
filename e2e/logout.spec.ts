@@ -20,11 +20,11 @@ test.describe("Logout action and post-logout session enforcement", () => {
     const cookiesBeforeLogout = await context.cookies();
     expect(cookiesBeforeLogout.some((cookie) => cookie.name === "alexa_session")).toBe(true);
 
-    // 2. Open user menu popover and click Logout
+    // 2. Open user menu dropdown and click Logout
     await page.getByRole("button", { name: "User menu" }).click();
-    const logoutButton = page.getByRole("button", { name: "Logout" });
-    await expect(logoutButton).toBeVisible();
-    await logoutButton.click();
+    const logoutItem = page.getByRole("menuitem", { name: "Logout" });
+    await expect(logoutItem).toBeVisible();
+    await logoutItem.click();
 
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Alexa Medika Dashboard" })).toBeVisible();
@@ -53,13 +53,13 @@ test.describe("Logout action and post-logout session enforcement", () => {
     });
 
     await page.getByRole("button", { name: "User menu" }).click();
-    const logoutButton = page.getByRole("button", { name: "Logout" });
-    await expect(logoutButton).toBeVisible();
-    await logoutButton.click();
+    const logoutItem = page.getByRole("menuitem", { name: "Logout" });
+    await expect(logoutItem).toBeVisible();
+    await logoutItem.click();
 
-    const pendingButton = page.getByRole("button", { name: "Logging out..." });
-    await expect(pendingButton).toBeVisible();
-    await expect(pendingButton).toBeDisabled();
+    const pendingItem = page.getByRole("menuitem", { name: "Logging out..." });
+    await expect(pendingItem).toBeVisible();
+    await expect(pendingItem).toHaveAttribute("aria-disabled", "true");
 
     await expect(page).toHaveURL(/\/login$/);
   });
