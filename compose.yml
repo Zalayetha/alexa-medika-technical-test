@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-alexa_medika}
       POSTGRES_USER: ${POSTGRES_USER:-alexa_owner}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alexa_owner_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alexa_owner_321}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -27,8 +27,8 @@ services:
         condition: service_healthy
     environment:
       API_PORT: 3001
-      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-postgresql://alexa_owner:alexa_owner_password@postgres:5432/alexa_medika}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://alexa_app:alexa_app_password@postgres:5432/alexa_medika}
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-postgresql://alexa_owner:alexa_owner_321@postgres:5432/alexa_medika}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://alexa_app:alexa_app_123@postgres:5432/alexa_medika}
       JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-in-production}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
