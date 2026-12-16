@@ -14,4 +14,4 @@ COPY packages/db packages/db
 COPY apps/api apps/api
 
 EXPOSE 3001
-CMD ["pnpm", "--filter", "@alexa-medika/api", "start"]
+CMD ["sh", "-c", "pnpm --filter @alexa-medika/db db:bootstrap && pnpm --filter @alexa-medika/api start"]

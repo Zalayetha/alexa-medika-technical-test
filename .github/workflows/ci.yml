@@ -52,7 +52,7 @@ jobs:
         env:
           POSTGRES_DB: alexa_medika
           POSTGRES_USER: alexa_owner
-          POSTGRES_PASSWORD: alexa_owner_321
+          POSTGRES_PASSWORD: alexa_owner_password
         ports:
           - 5432:5432
         options: >-
@@ -61,8 +61,8 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
-      DATABASE_MIGRATION_URL: postgresql://alexa_owner:alexa_owner_321@localhost:5432/alexa_medika
-      DATABASE_URL: postgresql://alexa_app:alexa_app_123@localhost:5432/alexa_medika
+      DATABASE_MIGRATION_URL: postgresql://alexa_owner:alexa_owner_password@localhost:5432/alexa_medika
+      DATABASE_URL: postgresql://alexa_app:alexa_app_password@localhost:5432/alexa_medika
       JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
       COOKIE_SECURE: "false"
       CORS_ORIGIN: http://localhost:3000

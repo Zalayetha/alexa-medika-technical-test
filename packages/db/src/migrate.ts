@@ -25,7 +25,7 @@ function resolveAppRoleCredentials(): { username: string; password: string } {
 
   return {
     username: envUser ?? "alexa_app",
-    password: envPassword ?? "alexa_app_123",
+    password: envPassword ?? "alexa_app_password",
   };
 }
 
