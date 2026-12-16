@@ -4,17 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsc --noEmit",
-    "start": "tsx src/index.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@alexa-medika/db": "workspace:*",
     "@alexa-medika/shared": "workspace:*",
     "@hono/node-server": "^1.14.2",
+    "argon2": "^0.45.3",
+    "drizzle-orm": "^0.44.7",
     "hono": "^4.7.10",
     "tsx": "^4.19.4",
     "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }
