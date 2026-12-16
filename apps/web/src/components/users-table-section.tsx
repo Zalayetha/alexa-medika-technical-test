@@ -155,7 +155,7 @@ function createUserColumns(
         const isCurrentUser = target.id === currentUserId;
 
         return (
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center gap-1.5">
             <Button
               type="button"
               variant="outline"
@@ -203,9 +203,7 @@ function createUserColumns(
         );
       },
       meta: {
-        headerClassName: "text-right",
-        cellClassName: "text-right",
-        skeletonClassName: "ml-auto h-8 w-36",
+        skeletonClassName: "h-8 w-36",
       } satisfies DataTableColumnMeta,
     },
   ];
