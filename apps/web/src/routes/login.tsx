@@ -1,5 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { LoginShell } from "@/components/login-shell";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { LoginForm } from "@/components/login-form";
 import { DEFAULT_AUTH_REDIRECT, getSessionServerFn, sanitizeRedirect } from "@/lib/auth";
 
 interface LoginSearch {
@@ -23,5 +23,14 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  return <LoginShell />;
+  const router = useRouter();
+  const { redirect: redirectTarget } = Route.useSearch();
+
+  async function handleLoginSuccess() {
+    const destination = redirectTarget ?? DEFAULT_AUTH_REDIRECT;
+    await router.invalidate();
+    await router.navigate({ href: destination });
+  }
+
+  return <LoginForm onSuccess={handleLoginSuccess} />;
 }
