@@ -17,6 +17,8 @@ interface ApiErrorPayload {
   };
 }
 
+const NETWORK_ERROR_MESSAGE = "Unable to reach the authentication server. Please try again.";
+
 export function getPublicApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_URL;
   const baseUrl =
@@ -61,7 +63,32 @@ export async function loginWithPassword(input: LoginInput): Promise<LoginResult>
   } catch {
     return {
       ok: false,
-      message: "Unable to reach the authentication server. Please try again.",
+      message: NETWORK_ERROR_MESSAGE,
+    };
+  }
+}
+
+export type LogoutResult = { ok: true } | { ok: false; message: string };
+
+export async function logoutSession(): Promise<LogoutResult> {
+  try {
+    const response = await fetch(`${getPublicApiBaseUrl()}/api/v1/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+
+    if (response.ok) {
+      return { ok: true };
+    }
+
+    return {
+      ok: false,
+      message: "Sign out failed. Please try again.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: NETWORK_ERROR_MESSAGE,
     };
   }
 }
