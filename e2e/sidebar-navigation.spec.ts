@@ -33,7 +33,7 @@ test.describe("Authenticated sidebar shell, RBAC navigation, and placeholder rou
     await nav.getByRole("link", { name: "User Management" }).click();
     await expect(page).toHaveURL(/\/users$/);
     await expect(page.getByRole("heading", { name: "User Management" })).toBeVisible();
-    await expect(page.getByText("Coming Soon")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Users" })).toBeVisible();
 
     // Return to Dashboard
     await nav.getByRole("link", { name: "Dashboard" }).click();
