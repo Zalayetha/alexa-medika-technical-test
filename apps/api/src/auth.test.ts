@@ -21,7 +21,8 @@ function extractTokenFromCookie(cookieHeader: string): string {
 }
 
 const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://alexa_app:alexa_app_123@localhost:5432/alexa_medika";
+  process.env.DATABASE_URL ??
+  "postgresql://alexa_app:alexa_app_password@localhost:5432/alexa_medika";
 const JWT_SECRET = "test-jwt-secret-at-least-32-characters-long";
 
 describe("Auth & Authorization API", () => {
