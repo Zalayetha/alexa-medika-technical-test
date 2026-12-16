@@ -20,7 +20,7 @@
   "dependencies": {
     "@alexa-medika/shared": "workspace:*",
     "argon2": "^0.45.3",
-    "drizzle-orm": "^0.44.0",
+    "drizzle-orm": "^0.45.2",
     "pg": "^8.16.0"
   },
   "devDependencies": {
