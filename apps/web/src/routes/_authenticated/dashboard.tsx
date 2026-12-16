@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DashboardPlaceholder } from "@/components/dashboard-placeholder";
+import { DashboardView } from "@/components/dashboard-view";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardPage,
@@ -7,5 +7,5 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function DashboardPage() {
   const { user } = Route.useRouteContext();
-  return <DashboardPlaceholder user={user} />;
+  return <DashboardView user={user} />;
 }
