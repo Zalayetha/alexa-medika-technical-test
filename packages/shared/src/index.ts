@@ -148,16 +148,65 @@ export const salesItemSchema = z.object({
 });
 export type SalesItem = z.infer<typeof salesItemSchema>;
 
-export const salesPaginationSchema = z.object({
+export const paginationSchema = z.object({
   page: z.number().int().min(1),
   pageSize: z.number().int().min(1).max(100),
   totalItems: z.number().int().nonnegative(),
   totalPages: z.number().int().nonnegative(),
 });
-export type SalesPagination = z.infer<typeof salesPaginationSchema>;
+export type Pagination = z.infer<typeof paginationSchema>;
+
+export const salesPaginationSchema = paginationSchema;
+export type SalesPagination = Pagination;
 
 export const salesListResponseSchema = z.object({
   data: z.array(salesItemSchema),
   pagination: salesPaginationSchema,
 });
 export type SalesListResponse = z.infer<typeof salesListResponseSchema>;
+
+export const usersListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  search: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  office: officeSchema.optional(),
+});
+export type UsersListQuery = z.infer<typeof usersListQuerySchema>;
+
+export const usersListResponseSchema = z.object({
+  data: z.array(userSummarySchema),
+  pagination: paginationSchema,
+});
+export type UsersListResponse = z.infer<typeof usersListResponseSchema>;
+
+export const userResponseSchema = z.object({
+  user: userSummarySchema,
+});
+export type UserResponse = z.infer<typeof userResponseSchema>;
+
+export const createUserInputSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(8),
+  permissions: permissionsSchema
+    .partial()
+    .optional()
+    .transform((value) => ({
+      canViewCharts: value?.canViewCharts ?? false,
+      canViewTable: value?.canViewTable ?? false,
+      canViewComponentLibrary: value?.canViewComponentLibrary ?? false,
+      canManageUsers: value?.canManageUsers ?? false,
+    })),
+  offices: z
+    .array(officeSchema)
+    .optional()
+    .default([])
+    .transform((value) => {
+      const selected = new Set(value);
+      return OFFICES.filter((office) => selected.has(office));
+    }),
+});
+export type CreateUserInput = z.infer<typeof createUserInputSchema>;
