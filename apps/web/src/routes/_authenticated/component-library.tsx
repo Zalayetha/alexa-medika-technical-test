@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoonView } from "@/components/coming-soon-view";
+import { ComponentLibraryView } from "@/components/component-library-view";
 import { ForbiddenView } from "@/components/forbidden-view";
 
 export const Route = createFileRoute("/_authenticated/component-library")({
@@ -15,10 +15,5 @@ function ComponentLibraryPage() {
     return <ForbiddenView section="Component Library" />;
   }
 
-  return (
-    <ComingSoonView
-      title="Component Library"
-      description="Shared ShadCN UI components used across Alexa Medika Dashboard."
-    />
-  );
+  return <ComponentLibraryView />;
 }

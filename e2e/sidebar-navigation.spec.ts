@@ -27,7 +27,7 @@ test.describe("Authenticated sidebar shell, RBAC navigation, and placeholder rou
     await nav.getByRole("link", { name: "Component Library" }).click();
     await expect(page).toHaveURL(/\/component-library$/);
     await expect(page.getByRole("heading", { name: "Component Library" })).toBeVisible();
-    await expect(page.getByText("Coming Soon")).toBeVisible();
+    await expect(page.getByText("Actions & Buttons")).toBeVisible();
 
     // Navigate to User Management
     await nav.getByRole("link", { name: "User Management" }).click();
@@ -92,7 +92,8 @@ test.describe("Authenticated sidebar shell, RBAC navigation, and placeholder rou
 
     await nav.getByRole("link", { name: "Component Library" }).click();
     await expect(page).toHaveURL(/\/component-library$/);
-    await expect(page.getByText("Coming Soon")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Component Library" })).toBeVisible();
+    await expect(page.getByText("Actions & Buttons")).toBeVisible();
 
     await page.goto("/users", { waitUntil: "networkidle" });
     await expect(page.getByText("403 Forbidden")).toBeVisible();
