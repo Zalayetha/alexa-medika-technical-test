@@ -69,8 +69,8 @@ test.describe("Login form submission, validation, and session persistence", () =
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
     await expect(page.getByText("superadmin@alexamedika.com", { exact: true })).toBeVisible();
-    await expect(page.getByText("Jakarta", { exact: true })).toBeVisible();
-    await expect(page.getByText("Surabaya", { exact: true })).toBeVisible();
+    await expect(page.getByText("Jakarta", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Surabaya", { exact: true }).first()).toBeVisible();
 
     // Full reload proves SSR cookie forwarding preserves the session
     await page.reload();

@@ -15,6 +15,13 @@ const monthFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 const OFFICE_LABELS: Record<Office, string> = {
   jakarta: "Jakarta",
   surabaya: "Surabaya",
@@ -44,4 +51,12 @@ export function formatMonthLabel(monthKey: string): string {
 
 export function formatOfficeLabel(office: Office): string {
   return OFFICE_LABELS[office];
+}
+
+export function formatDate(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) {
+    return isoDate;
+  }
+  return dateFormatter.format(date);
 }

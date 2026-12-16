@@ -12,6 +12,7 @@ import {
 import { Building2, LayoutDashboard } from "lucide-react";
 import { useState } from "react";
 import { DashboardChartsSection } from "@/components/dashboard-charts-section";
+import { DashboardSalesTableSection } from "@/components/dashboard-sales-table-section";
 import { formatOfficeLabel } from "@/lib/format";
 
 interface DashboardViewProps {
@@ -78,6 +79,8 @@ export function DashboardView({ user }: DashboardViewProps) {
       </div>
 
       {hasCharts ? <DashboardChartsSection office={activeOffice} /> : null}
+
+      {hasTable ? <DashboardSalesTableSection office={activeOffice} /> : null}
 
       {!hasAnyWidget ? (
         <Card>

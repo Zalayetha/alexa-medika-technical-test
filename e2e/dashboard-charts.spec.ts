@@ -22,19 +22,20 @@ test.describe("Dashboard KPI cards and sales charts (canViewCharts)", () => {
     await expect(page.getByText("Surabaya", { exact: true }).first()).toBeVisible();
 
     // Combined KPI cards (all offices)
-    await expect(page.getByText("Total Revenue")).toBeVisible();
-    await expect(page.getByText("Rp 136,300,000")).toBeVisible();
-    await expect(page.getByText("Transactions")).toBeVisible();
-    await expect(page.getByText("24", { exact: true })).toBeVisible();
-    await expect(page.getByText("Units Sold")).toBeVisible();
-    await expect(page.getByText("1,543", { exact: true })).toBeVisible();
-    await expect(page.getByText("Total Discount")).toBeVisible();
-    await expect(page.getByText("Rp 4,430,000")).toBeVisible();
+    const analyticsRegion = page.getByRole("region", { name: "Sales analytics" });
+    await expect(analyticsRegion.getByText("Total Revenue")).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 136,300,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("Transactions", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("24", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("Units Sold")).toBeVisible();
+    await expect(analyticsRegion.getByText("1,543", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("Total Discount")).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 4,430,000")).toBeVisible();
 
     // Both chart cards render SVG charts
-    await expect(page.getByText("Monthly Revenue Trend")).toBeVisible();
-    await expect(page.getByText("Revenue by Category")).toBeVisible();
-    const charts = page.locator('[data-slot="chart"] svg');
+    await expect(analyticsRegion.getByText("Monthly Revenue Trend")).toBeVisible();
+    await expect(analyticsRegion.getByText("Revenue by Category")).toBeVisible();
+    const charts = analyticsRegion.locator('[data-slot="chart"] svg');
     await expect(charts.first()).toBeVisible();
     await expect(charts.nth(1)).toBeVisible();
 
@@ -44,24 +45,24 @@ test.describe("Dashboard KPI cards and sales charts (canViewCharts)", () => {
     await officeFilter.click();
     await page.getByRole("option", { name: "Jakarta" }).click();
 
-    await expect(page.getByText("Rp 74,300,000")).toBeVisible();
-    await expect(page.getByText("12", { exact: true })).toBeVisible();
-    await expect(page.getByText("843", { exact: true })).toBeVisible();
-    await expect(page.getByText("Rp 2,595,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 74,300,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("12", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("843", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 2,595,000")).toBeVisible();
 
     // Filter by Surabaya
     await officeFilter.click();
     await page.getByRole("option", { name: "Surabaya" }).click();
 
-    await expect(page.getByText("Rp 62,000,000")).toBeVisible();
-    await expect(page.getByText("12", { exact: true })).toBeVisible();
-    await expect(page.getByText("700", { exact: true })).toBeVisible();
-    await expect(page.getByText("Rp 1,835,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 62,000,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("12", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("700", { exact: true })).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 1,835,000")).toBeVisible();
 
     // Back to All Offices
     await officeFilter.click();
     await page.getByRole("option", { name: "All Offices" }).click();
-    await expect(page.getByText("Rp 136,300,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("Rp 136,300,000")).toBeVisible();
   });
 
   test("User 2 sees Jakarta-only KPIs via RLS and no office filter dropdown", async ({ page }) => {
@@ -103,8 +104,9 @@ test.describe("Dashboard KPI cards and sales charts (canViewCharts)", () => {
     await loginAs(page, "user4@alexamedika.com");
     await page.goto("/dashboard", { waitUntil: "networkidle" });
 
-    await expect(page.getByText("Rp 136,300,000")).toBeVisible();
-    await expect(page.getByText("24", { exact: true })).toBeVisible();
+    const analyticsRegion = page.getByRole("region", { name: "Sales analytics" });
+    await expect(analyticsRegion.getByText("Rp 136,300,000")).toBeVisible();
+    await expect(analyticsRegion.getByText("24", { exact: true })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /filter by office/i })).toBeVisible();
   });
 
