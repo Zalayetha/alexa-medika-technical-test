@@ -1,4 +1,4 @@
 {
-  "*.{ts,tsx,js,jsx,mjs,cjs}": ["oxlint --fix", "oxfmt --write"],
-  "*.{json,md,css,yaml,yml}": ["oxfmt --write"]
+  "*.{ts,tsx,js,jsx,mjs,cjs}": ["oxlint --fix", "oxfmt --write --no-error-on-unmatched-pattern"],
+  "*.{json,md,css,yaml,yml}": ["oxfmt --write --no-error-on-unmatched-pattern"]
 }
