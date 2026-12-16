@@ -68,14 +68,14 @@ test.describe("Login form submission, validation, and session persistence", () =
 
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-    await expect(page.getByText("superadmin@alexamedika.com")).toBeVisible();
+    await expect(page.getByText("superadmin@alexamedika.com", { exact: true })).toBeVisible();
     await expect(page.getByText("jakarta", { exact: true })).toBeVisible();
     await expect(page.getByText("surabaya", { exact: true })).toBeVisible();
 
     // Full reload proves SSR cookie forwarding preserves the session
     await page.reload();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("superadmin@alexamedika.com")).toBeVisible();
+    await expect(page.getByText("superadmin@alexamedika.com", { exact: true })).toBeVisible();
 
     // Authenticated reverse guard on /login
     await page.goto("/login", { waitUntil: "networkidle" });
@@ -91,7 +91,7 @@ test.describe("Login form submission, validation, and session persistence", () =
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page).toHaveURL(/\/dashboard\?tab=overview$/);
-    await expect(page.getByText("user2@alexamedika.com")).toBeVisible();
+    await expect(page.getByText("user2@alexamedika.com", { exact: true })).toBeVisible();
     await expect(page.getByText("jakarta", { exact: true })).toBeVisible();
     await expect(page.getByText("Charts: Allowed")).toBeVisible();
     await expect(page.getByText("Table: Denied")).toBeVisible();

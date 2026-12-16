@@ -9,7 +9,7 @@ async function signIn(page: Page, email: string, password = "Password123!") {
 }
 
 test.describe("Logout action and post-logout session enforcement", () => {
-  test("logs out from /dashboard, clears session cookie, and blocks re-entry", async ({
+  test("logs out from sidebar popover on /dashboard, clears session cookie, and blocks re-entry", async ({
     context,
     page,
   }) => {
@@ -20,7 +20,8 @@ test.describe("Logout action and post-logout session enforcement", () => {
     const cookiesBeforeLogout = await context.cookies();
     expect(cookiesBeforeLogout.some((cookie) => cookie.name === "alexa_session")).toBe(true);
 
-    // 2. Click Logout
+    // 2. Open user menu popover and click Logout
+    await page.getByRole("button", { name: "User menu" }).click();
     const logoutButton = page.getByRole("button", { name: "Logout" });
     await expect(logoutButton).toBeVisible();
     await logoutButton.click();
@@ -51,7 +52,9 @@ test.describe("Logout action and post-logout session enforcement", () => {
       await route.continue();
     });
 
+    await page.getByRole("button", { name: "User menu" }).click();
     const logoutButton = page.getByRole("button", { name: "Logout" });
+    await expect(logoutButton).toBeVisible();
     await logoutButton.click();
 
     const pendingButton = page.getByRole("button", { name: "Logging out..." });
