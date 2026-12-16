@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { createAuthRoutes } from "./auth/routes";
+import { createSalesRoutes } from "./sales/routes";
 
 export interface CreateAppOptions {
   db: Database;
@@ -43,6 +44,8 @@ export function createApp(options: CreateAppOptions) {
       cookieSecure,
     }),
   );
+
+  v1.route("/sales", createSalesRoutes(options.db, options.jwtSecret));
 
   app.route("/api/v1", v1);
 
