@@ -18,6 +18,32 @@ export {
   CardHeader,
   CardTitle,
 } from "./components/card";
+export {
+  type ChartConfig,
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartStyle,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "./components/chart";
+export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "./components/dropdown-menu";
 export { Input } from "./components/input";
 export { Label } from "./components/label";
 export {
@@ -29,6 +55,18 @@ export {
   PopoverTitle,
   PopoverTrigger,
 } from "./components/popover";
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./components/select";
 export { Separator } from "./components/separator";
 export {
   Sheet,
@@ -70,3 +108,4 @@ export { Skeleton } from "./components/skeleton";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip";
 export { useIsMobile } from "./hooks/use-mobile";
 export { cn } from "./lib/utils";
+export { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";

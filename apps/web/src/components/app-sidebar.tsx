@@ -4,10 +4,12 @@ import {
   AlertDescription,
   Avatar,
   AvatarFallback,
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -22,7 +24,7 @@ import {
   useSidebar,
 } from "@alexa-medika/ui";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Activity, Blocks, EllipsisVertical, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { Activity, Blocks, ChevronsUpDown, LayoutDashboard, LogOut, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { logoutSession } from "@/lib/auth-client";
 
@@ -49,7 +51,7 @@ function formatOfficesLabel(offices: readonly string[]): string {
 
 export function AppSidebar({ user, onLogoutSuccess }: AppSidebarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const loggingOutRef = useRef(false);
@@ -142,51 +144,74 @@ export function AppSidebar({ user, onLogoutSuccess }: AppSidebarProps) {
 
       <SidebarSeparator />
 
-      <SidebarFooter className="p-3">
-        <div className="flex items-center gap-2.5">
-          <Avatar size="default">
-            <AvatarFallback>{getEmailInitials(user.email)}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium leading-tight">{user.email}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {formatOfficesLabel(user.offices)}
-            </p>
-          </div>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="User menu"
-                className="shrink-0"
-              >
-                <EllipsisVertical className="size-4" aria-hidden="true" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent side="top" align="end" className="w-48 p-2">
-              <div className="flex flex-col gap-2">
-                {logoutError ? (
-                  <Alert variant="destructive" className="p-2">
-                    <AlertDescription className="text-xs">{logoutError}</AlertDescription>
-                  </Alert>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  className="w-full justify-start"
-                  disabled={isLoggingOut}
-                  onClick={handleLogout}
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton
+                  size="lg"
+                  aria-label="User menu"
+                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
-                  <LogOut className="size-4" aria-hidden="true" />
+                  <Avatar className="h-8 w-8 rounded-lg">
+                    <AvatarFallback className="rounded-lg">
+                      {getEmailInitials(user.email)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-medium">{user.email}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {formatOfficesLabel(user.offices)}
+                    </span>
+                  </div>
+                  <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+                side={isMobile ? "bottom" : "right"}
+                align="end"
+                sideOffset={4}
+              >
+                <DropdownMenuLabel className="p-0 font-normal">
+                  <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                    <Avatar className="h-8 w-8 rounded-lg">
+                      <AvatarFallback className="rounded-lg">
+                        {getEmailInitials(user.email)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-medium">{user.email}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {formatOfficesLabel(user.offices)}
+                      </span>
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {logoutError ? (
+                  <div className="px-1 pb-1">
+                    <Alert variant="destructive" className="p-2">
+                      <AlertDescription className="text-xs">{logoutError}</AlertDescription>
+                    </Alert>
+                  </div>
+                ) : null}
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={isLoggingOut}
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    void handleLogout();
+                  }}
+                >
+                  <LogOut aria-hidden="true" />
                   {isLoggingOut ? "Logging out..." : "Logout"}
-                </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );

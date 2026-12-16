@@ -39,12 +39,9 @@ test.describe("SSR auth guard and /login <-> /dashboard routing shell", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
     await expect(page.getByText("superadmin@alexamedika.com", { exact: true })).toBeVisible();
-    await expect(page.getByText("jakarta", { exact: true })).toBeVisible();
-    await expect(page.getByText("surabaya", { exact: true })).toBeVisible();
-    await expect(page.getByText("Charts")).toBeVisible();
-    await expect(page.getByText("Table")).toBeVisible();
-    await expect(page.getByText("Component Library: Allowed")).toBeVisible();
-    await expect(page.getByText("User Management: Allowed")).toBeVisible();
+    await expect(page.getByText("Jakarta", { exact: true })).toBeVisible();
+    await expect(page.getByText("Surabaya", { exact: true })).toBeVisible();
+    await expect(page.getByText("Total Revenue")).toBeVisible();
 
     // Reverse guard: visiting /login while authenticated redirects to /dashboard
     await page.goto("/login");
