@@ -188,6 +188,11 @@ export const userResponseSchema = z.object({
 });
 export type UserResponse = z.infer<typeof userResponseSchema>;
 
+function normalizeOffices(value: readonly Office[]): Office[] {
+  const selected = new Set(value);
+  return OFFICES.filter((office) => selected.has(office));
+}
+
 export const createUserInputSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8),
@@ -200,13 +205,34 @@ export const createUserInputSchema = z.object({
       canViewComponentLibrary: value?.canViewComponentLibrary ?? false,
       canManageUsers: value?.canManageUsers ?? false,
     })),
-  offices: z
-    .array(officeSchema)
-    .optional()
-    .default([])
-    .transform((value) => {
-      const selected = new Set(value);
-      return OFFICES.filter((office) => selected.has(office));
-    }),
+  offices: z.array(officeSchema).optional().default([]).transform(normalizeOffices),
 });
 export type CreateUserInput = z.infer<typeof createUserInputSchema>;
+
+export const updateUserInputSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().optional(),
+    password: z.string().min(8).optional(),
+    permissions: permissionsSchema.partial().optional(),
+    offices: z
+      .array(officeSchema)
+      .optional()
+      .transform((value) => (value === undefined ? undefined : normalizeOffices(value))),
+  })
+  .refine(
+    (data) => {
+      const hasPermissions =
+        data.permissions !== undefined &&
+        Object.values(data.permissions).some((value) => value !== undefined);
+      return (
+        data.email !== undefined ||
+        data.password !== undefined ||
+        hasPermissions ||
+        data.offices !== undefined
+      );
+    },
+    {
+      message: "At least one field must be provided to update",
+    },
+  );
+export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;

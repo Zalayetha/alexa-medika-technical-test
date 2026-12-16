@@ -6,7 +6,9 @@ export type ApiErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "USER_NOT_FOUND"
-  | "EMAIL_ALREADY_EXISTS";
+  | "EMAIL_ALREADY_EXISTS"
+  | "SELF_DELETE_FORBIDDEN"
+  | "SELF_PERMISSION_REVOKE_FORBIDDEN";
 
 export interface ValidationIssue {
   path: string;

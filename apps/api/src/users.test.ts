@@ -1,5 +1,9 @@
 import { createDb } from "@alexa-medika/db";
-import { userResponseSchema, usersListResponseSchema } from "@alexa-medika/shared";
+import {
+  salesSummaryResponseSchema,
+  userResponseSchema,
+  usersListResponseSchema,
+} from "@alexa-medika/shared";
 import { sign } from "hono/jwt";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app";
@@ -21,7 +25,7 @@ function extractCookieHeader(setCookie: string | null): string {
   return setCookie.split(";")[0] ?? "";
 }
 
-describe("User Management API (GET /api/v1/users, GET /:id, POST /)", () => {
+describe("User Management API (/api/v1/users)", () => {
   const { db, pool } = createDb(DATABASE_URL);
   const app = createApp({
     db,
@@ -59,7 +63,7 @@ describe("User Management API (GET /api/v1/users, GET /:id, POST /)", () => {
     await pool.end();
   });
 
-  it("returns 401 on GET /, GET /:id, and POST / when unauthenticated or session is invalid/expired/deleted", async () => {
+  it("returns 401 on GET /, GET /:id, POST /, PATCH /:id, and DELETE /:id when unauthenticated or session is invalid/expired/deleted", async () => {
     const now = Math.floor(Date.now() / 1000);
     const expiredToken = await sign(
       { sub: SUPERADMIN_ID, iat: now - 7200, exp: now - 3600 },
@@ -82,6 +86,17 @@ describe("User Management API (GET /api/v1/users, GET /:id, POST /)", () => {
           email: "unauth@test.alexamedika.local",
           password: "Password123!",
         }),
+      },
+      {
+        method: "PATCH",
+        path: `/api/v1/users/${USER2_ID}`,
+        body: JSON.stringify({
+          permissions: { canViewCharts: false },
+        }),
+      },
+      {
+        method: "DELETE",
+        path: `/api/v1/users/${USER2_ID}`,
       },
     ];
 
@@ -153,6 +168,30 @@ describe("User Management API (GET /api/v1/users, GET /:id, POST /)", () => {
       });
       expect(createRes.status).toBe(403);
       expect(await createRes.json()).toEqual({
+        error: { code: "FORBIDDEN", message: "Forbidden" },
+      });
+
+      const patchRes = await app.request(`/api/v1/users/${USER2_ID}`, {
+        method: "PATCH",
+        headers: {
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          permissions: { canViewCharts: false },
+        }),
+      });
+      expect(patchRes.status).toBe(403);
+      expect(await patchRes.json()).toEqual({
+        error: { code: "FORBIDDEN", message: "Forbidden" },
+      });
+
+      const deleteRes = await app.request(`/api/v1/users/${USER2_ID}`, {
+        method: "DELETE",
+        headers: { Cookie: cookie },
+      });
+      expect(deleteRes.status).toBe(403);
+      expect(await deleteRes.json()).toEqual({
         error: { code: "FORBIDDEN", message: "Forbidden" },
       });
     }
@@ -412,5 +451,380 @@ describe("User Management API (GET /api/v1/users, GET /:id, POST /)", () => {
         "VALIDATION_ERROR",
       );
     }
+  });
+
+  it("updates a user atomically via PATCH /:id, preserves password when omitted, and handles validation/404/409", async () => {
+    const adminCookie = await loginAs("superadmin@alexamedika.com");
+
+    // Create a disposable user to update
+    const createRes = await app.request("/api/v1/users", {
+      method: "POST",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: "patch.target@test.alexamedika.local",
+        password: "InitialPassword123!",
+        permissions: {
+          canViewCharts: true,
+          canViewTable: false,
+          canViewComponentLibrary: false,
+          canManageUsers: false,
+        },
+        offices: ["jakarta"],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = userResponseSchema.parse(await createRes.json()).user;
+    createdUserIds.push(created.id);
+
+    // Malformed UUID -> 400 VALIDATION_ERROR
+    const badIdRes = await app.request("/api/v1/users/not-a-uuid", {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ offices: ["surabaya"] }),
+    });
+    expect(badIdRes.status).toBe(400);
+    expect(((await badIdRes.json()) as { error: { code: string } }).error.code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    // Invalid JSON -> 400 VALIDATION_ERROR
+    const badJsonRes = await app.request(`/api/v1/users/${created.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: "{bad-json",
+    });
+    expect(badJsonRes.status).toBe(400);
+    expect(((await badJsonRes.json()) as { error: { code: string } }).error.code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    // Empty body / empty permissions / invalid fields -> 400 VALIDATION_ERROR
+    const invalidBodies = [
+      {},
+      { permissions: {} },
+      { email: "not-an-email" },
+      { password: "short" },
+      { offices: ["bali"] },
+    ];
+    for (const payload of invalidBodies) {
+      const res = await app.request(`/api/v1/users/${created.id}`, {
+        method: "PATCH",
+        headers: {
+          Cookie: adminCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+        "VALIDATION_ERROR",
+      );
+    }
+
+    // Unknown UUID -> 404 USER_NOT_FOUND
+    const notFoundRes = await app.request(`/api/v1/users/${UNKNOWN_USER_ID}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ offices: ["jakarta"] }),
+    });
+    expect(notFoundRes.status).toBe(404);
+    expect(await notFoundRes.json()).toEqual({
+      error: { code: "USER_NOT_FOUND", message: "User not found" },
+    });
+
+    // Conflict with another existing user's email (case-insensitive) -> 409 EMAIL_ALREADY_EXISTS
+    const conflictRes = await app.request(`/api/v1/users/${created.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: "  USER2@AlexaMedika.COM  " }),
+    });
+    expect(conflictRes.status).toBe(409);
+    expect(await conflictRes.json()).toEqual({
+      error: { code: "EMAIL_ALREADY_EXISTS", message: "A user with this email already exists" },
+    });
+
+    // Partial update without password: merges permissions, replaces offices, keeps own email
+    const partialRes = await app.request(`/api/v1/users/${created.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: "  PATCH.TARGET@Test.AlexaMedika.Local ",
+        permissions: { canViewTable: true },
+        offices: ["surabaya", "jakarta", "surabaya"],
+      }),
+    });
+    expect(partialRes.status).toBe(200);
+    const partialJson = (await partialRes.json()) as { user: Record<string, unknown> };
+    expect("passwordHash" in partialJson.user).toBe(false);
+    const partialUser = userResponseSchema.parse(partialJson).user;
+    expect(partialUser.email).toBe("patch.target@test.alexamedika.local");
+    expect(partialUser.offices).toEqual(["jakarta", "surabaya"]);
+    expect(partialUser.permissions).toEqual({
+      canViewCharts: true,
+      canViewTable: true,
+      canViewComponentLibrary: false,
+      canManageUsers: false,
+    });
+    expect(new Date(partialUser.updatedAt).getTime()).toBeGreaterThanOrEqual(
+      new Date(created.updatedAt).getTime(),
+    );
+
+    // Original password still works because password was omitted
+    await loginAs("patch.target@test.alexamedika.local", "InitialPassword123!");
+
+    // Update email, password, and clear offices to []
+    const fullRes = await app.request(`/api/v1/users/${created.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: "  Patch.Renamed@Test.AlexaMedika.Local ",
+        password: "RotatedPassword123!",
+        offices: [],
+      }),
+    });
+    expect(fullRes.status).toBe(200);
+    const fullUser = userResponseSchema.parse(await fullRes.json()).user;
+    expect(fullUser.email).toBe("patch.renamed@test.alexamedika.local");
+    expect(fullUser.offices).toEqual([]);
+
+    // Old password fails, new password succeeds
+    const oldPassRes = await app.request("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "patch.renamed@test.alexamedika.local",
+        password: "InitialPassword123!",
+      }),
+    });
+    expect(oldPassRes.status).toBe(401);
+
+    await loginAs("patch.renamed@test.alexamedika.local", "RotatedPassword123!");
+  });
+
+  it("enforces self-protection guardrails on PATCH /:id and DELETE /:id", async () => {
+    const superadminCookie = await loginAs("superadmin@alexamedika.com");
+
+    // Create a second admin so we can safely test self-update of other fields without mutating seeded superadmin
+    const createAdminRes = await app.request("/api/v1/users", {
+      method: "POST",
+      headers: {
+        Cookie: superadminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: "self.admin@test.alexamedika.local",
+        password: "Password123!",
+        permissions: {
+          canViewCharts: true,
+          canViewTable: true,
+          canViewComponentLibrary: false,
+          canManageUsers: true,
+        },
+        offices: ["jakarta"],
+      }),
+    });
+    expect(createAdminRes.status).toBe(201);
+    const secondAdmin = userResponseSchema.parse(await createAdminRes.json()).user;
+    createdUserIds.push(secondAdmin.id);
+
+    const secondAdminCookie = await loginAs("self.admin@test.alexamedika.local", "Password123!");
+
+    // Self-revoke of canManageUsers -> 400 SELF_PERMISSION_REVOKE_FORBIDDEN
+    const selfRevokeRes = await app.request(`/api/v1/users/${secondAdmin.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: secondAdminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        permissions: { canManageUsers: false },
+      }),
+    });
+    expect(selfRevokeRes.status).toBe(400);
+    expect(await selfRevokeRes.json()).toEqual({
+      error: {
+        code: "SELF_PERMISSION_REVOKE_FORBIDDEN",
+        message: "You cannot revoke your own user management permission",
+      },
+    });
+
+    // Updating other fields on own account is allowed
+    const selfUpdateRes = await app.request(`/api/v1/users/${secondAdmin.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: secondAdminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        permissions: { canViewComponentLibrary: true, canManageUsers: true },
+        offices: ["jakarta", "surabaya"],
+      }),
+    });
+    expect(selfUpdateRes.status).toBe(200);
+    const updatedSelf = userResponseSchema.parse(await selfUpdateRes.json()).user;
+    expect(updatedSelf.permissions.canViewComponentLibrary).toBe(true);
+    expect(updatedSelf.permissions.canManageUsers).toBe(true);
+    expect(updatedSelf.offices).toEqual(["jakarta", "surabaya"]);
+
+    // Self-delete -> 400 SELF_DELETE_FORBIDDEN
+    const selfDeleteRes = await app.request(`/api/v1/users/${secondAdmin.id}`, {
+      method: "DELETE",
+      headers: { Cookie: secondAdminCookie },
+    });
+    expect(selfDeleteRes.status).toBe(400);
+    expect(await selfDeleteRes.json()).toEqual({
+      error: {
+        code: "SELF_DELETE_FORBIDDEN",
+        message: "You cannot delete your own account",
+      },
+    });
+  });
+
+  it("deletes a user via DELETE /:id (cascading user_offices) and applies permission/office/deletion changes immediately", async () => {
+    const adminCookie = await loginAs("superadmin@alexamedika.com");
+
+    // Malformed UUID -> 400 VALIDATION_ERROR
+    const badIdRes = await app.request("/api/v1/users/not-a-uuid", {
+      method: "DELETE",
+      headers: { Cookie: adminCookie },
+    });
+    expect(badIdRes.status).toBe(400);
+    expect(((await badIdRes.json()) as { error: { code: string } }).error.code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    // Unknown UUID -> 404 USER_NOT_FOUND
+    const notFoundRes = await app.request(`/api/v1/users/${UNKNOWN_USER_ID}`, {
+      method: "DELETE",
+      headers: { Cookie: adminCookie },
+    });
+    expect(notFoundRes.status).toBe(404);
+    expect(await notFoundRes.json()).toEqual({
+      error: { code: "USER_NOT_FOUND", message: "User not found" },
+    });
+
+    // Create a user with charts access to Jakarta, log in as them
+    const createRes = await app.request("/api/v1/users", {
+      method: "POST",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: "live.rbac@test.alexamedika.local",
+        password: "Password123!",
+        permissions: {
+          canViewCharts: true,
+          canViewTable: false,
+          canViewComponentLibrary: false,
+          canManageUsers: false,
+        },
+        offices: ["jakarta"],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const targetUser = userResponseSchema.parse(await createRes.json()).user;
+    createdUserIds.push(targetUser.id);
+
+    const targetCookie = await loginAs("live.rbac@test.alexamedika.local", "Password123!");
+
+    // Target user can initially access /api/v1/sales/summary scoped to Jakarta only
+    const initialSummaryRes = await app.request("/api/v1/sales/summary", {
+      headers: { Cookie: targetCookie },
+    });
+    expect(initialSummaryRes.status).toBe(200);
+    const initialSummary = salesSummaryResponseSchema.parse(await initialSummaryRes.json());
+    expect(initialSummary.byOffice.map((o) => o.officeCode)).toEqual(["jakarta"]);
+
+    // Switch assigned office to Surabaya -> next request with SAME cookie immediately sees Surabaya only
+    const officeUpdateRes = await app.request(`/api/v1/users/${targetUser.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        offices: ["surabaya"],
+      }),
+    });
+    expect(officeUpdateRes.status).toBe(200);
+
+    const updatedSummaryRes = await app.request("/api/v1/sales/summary", {
+      headers: { Cookie: targetCookie },
+    });
+    expect(updatedSummaryRes.status).toBe(200);
+    const updatedSummary = salesSummaryResponseSchema.parse(await updatedSummaryRes.json());
+    expect(updatedSummary.byOffice.map((o) => o.officeCode)).toEqual(["surabaya"]);
+
+    // Revoke canViewCharts -> next request with the SAME cookie immediately returns 403
+    const revokeRes = await app.request(`/api/v1/users/${targetUser.id}`, {
+      method: "PATCH",
+      headers: {
+        Cookie: adminCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        permissions: { canViewCharts: false },
+      }),
+    });
+    expect(revokeRes.status).toBe(200);
+
+    const revokedSummaryRes = await app.request("/api/v1/sales/summary", {
+      headers: { Cookie: targetCookie },
+    });
+    expect(revokedSummaryRes.status).toBe(403);
+    expect(await revokedSummaryRes.json()).toEqual({
+      error: { code: "FORBIDDEN", message: "Forbidden" },
+    });
+
+    // Delete the target user -> 204 No Content, cascades user_offices, active cookie returns 401
+    const deleteRes = await app.request(`/api/v1/users/${targetUser.id}`, {
+      method: "DELETE",
+      headers: { Cookie: adminCookie },
+    });
+    expect(deleteRes.status).toBe(204);
+    expect(await deleteRes.text()).toBe("");
+
+    // Subsequent GET /:id returns 404
+    const getAfterDeleteRes = await app.request(`/api/v1/users/${targetUser.id}`, {
+      headers: { Cookie: adminCookie },
+    });
+    expect(getAfterDeleteRes.status).toBe(404);
+
+    // user_offices rows were cascaded
+    const officeRows = await pool.query("SELECT 1 FROM user_offices WHERE user_id = $1", [
+      targetUser.id,
+    ]);
+    expect(officeRows.rowCount).toBe(0);
+
+    // Deleted user's active session cookie immediately returns 401 on /api/v1/auth/me
+    const meAfterDeleteRes = await app.request("/api/v1/auth/me", {
+      headers: { Cookie: targetCookie },
+    });
+    expect(meAfterDeleteRes.status).toBe(401);
+    expect(await meAfterDeleteRes.json()).toEqual({
+      error: { code: "UNAUTHORIZED", message: "Unauthorized" },
+    });
   });
 });
