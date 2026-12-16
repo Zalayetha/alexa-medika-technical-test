@@ -13,7 +13,7 @@ export const permissionsSchema = z.object({
 export type Permissions = z.infer<typeof permissionsSchema>;
 
 export const loginInputSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(1),
 });
 export type LoginInput = z.infer<typeof loginInputSchema>;
