@@ -15,7 +15,7 @@
     "@alexa-medika/shared": "workspace:*",
     "@hono/node-server": "^1.14.2",
     "argon2": "^0.45.3",
-    "drizzle-orm": "^0.44.7",
+    "drizzle-orm": "^0.45.2",
     "hono": "^4.7.10",
     "tsx": "^4.19.4",
     "zod": "^3.25.0"
