@@ -28,6 +28,11 @@ export {
   ChartTooltipContent,
 } from "./components/chart";
 export {
+  DataTable,
+  DataTableColumnHeader,
+  type DataTableColumnMeta,
+} from "./components/data-table";
+export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -118,4 +123,5 @@ export {
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip";
 export { useIsMobile } from "./hooks/use-mobile";
 export { cn } from "./lib/utils";
+export type { ColumnDef, OnChangeFn, PaginationState, SortingState } from "@tanstack/react-table";
 export { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";

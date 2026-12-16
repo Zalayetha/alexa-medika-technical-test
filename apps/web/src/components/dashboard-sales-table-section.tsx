@@ -1,4 +1,10 @@
-import type { Office, SalesSortBy, SortOrder } from "@alexa-medika/shared";
+import {
+  salesSortBySchema,
+  type Office,
+  type SalesItem,
+  type SalesSortBy,
+  type SortOrder,
+} from "@alexa-medika/shared";
 import {
   Alert,
   AlertDescription,
@@ -10,25 +16,22 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
+  type ColumnDef,
+  DataTable,
+  DataTableColumnHeader,
+  type DataTableColumnMeta,
   Input,
+  type PaginationState,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  type SortingState,
 } from "@alexa-medika/ui";
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
@@ -52,8 +55,6 @@ const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 300;
 const SALES_CATEGORIES = ["Consumables", "Diagnostics", "Equipment", "Pharmaceuticals"] as const;
 
-const SKELETON_ROWS = Array.from({ length: PAGE_SIZE }, (_, index) => `skeleton-row-${index}`);
-
 const COLUMN_LABELS: Record<SalesSortBy, string> = {
   productName: "Product",
   category: "Category",
@@ -64,69 +65,106 @@ const COLUMN_LABELS: Record<SalesSortBy, string> = {
   soldAt: "Sold At",
 };
 
-interface SortableHeaderProps {
-  field: SalesSortBy;
-  activeSortBy: SalesSortBy;
-  activeSortOrder: SortOrder;
-  align?: "left" | "right";
-  onSort: (field: SalesSortBy) => void;
-}
-
-function SortableHeader({
-  field,
-  activeSortBy,
-  activeSortOrder,
-  align = "left",
-  onSort,
-}: SortableHeaderProps) {
-  const isActive = activeSortBy === field;
-  const ariaSort = isActive ? (activeSortOrder === "asc" ? "ascending" : "descending") : undefined;
-
-  return (
-    <TableHead
-      scope="col"
-      aria-sort={ariaSort}
-      className={align === "right" ? "text-right" : undefined}
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-description="Sortable"
-        onClick={() => onSort(field)}
-        className={`h-8 gap-1 px-2 font-medium text-foreground ${
-          align === "right" ? "-mr-2 ml-auto flex-row-reverse" : "-ml-2"
-        }`}
-      >
-        <span>{COLUMN_LABELS[field]}</span>
-        {isActive ? (
-          activeSortOrder === "asc" ? (
-            <ArrowUp className="size-3.5 shrink-0" aria-hidden="true" />
-          ) : (
-            <ArrowDown className="size-3.5 shrink-0" aria-hidden="true" />
-          )
-        ) : (
-          <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-        )}
-      </Button>
-    </TableHead>
-  );
-}
+const salesColumns: ColumnDef<SalesItem>[] = [
+  {
+    accessorKey: "productName",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Product" />,
+    cell: ({ row }) => <span className="font-medium">{row.original.productName}</span>,
+    meta: {
+      skeletonClassName: "w-44",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "category",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
+    cell: ({ row }) => <Badge variant="outline">{row.original.category}</Badge>,
+    meta: {
+      skeletonClassName: "h-5 w-24 rounded-full",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "officeCode",
+    enableSorting: false,
+    header: "Office",
+    cell: ({ row }) => (
+      <Badge variant="secondary">{formatOfficeLabel(row.original.officeCode)}</Badge>
+    ),
+    meta: {
+      skeletonClassName: "h-5 w-16 rounded-full",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "quantity",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Qty" align="right" />,
+    cell: ({ row }) => formatInteger(row.original.quantity),
+    meta: {
+      headerClassName: "text-right",
+      cellClassName: "text-right tabular-nums",
+      skeletonClassName: "ml-auto w-10",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "unitPrice",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Unit Price" align="right" />
+    ),
+    cell: ({ row }) => formatIdr(row.original.unitPrice),
+    meta: {
+      headerClassName: "text-right",
+      cellClassName: "text-right tabular-nums",
+      skeletonClassName: "ml-auto w-20",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "discount",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Discount" align="right" />
+    ),
+    cell: ({ row }) => formatIdr(row.original.discount),
+    meta: {
+      headerClassName: "text-right",
+      cellClassName: "text-right tabular-nums",
+      skeletonClassName: "ml-auto w-20",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "total",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Total" align="right" />,
+    cell: ({ row }) => <span className="font-medium">{formatIdr(row.original.total)}</span>,
+    meta: {
+      headerClassName: "text-right",
+      cellClassName: "text-right tabular-nums",
+      skeletonClassName: "ml-auto w-24",
+    } satisfies DataTableColumnMeta,
+  },
+  {
+    accessorKey: "soldAt",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Sold At" align="right" />,
+    cell: ({ row }) => formatDate(row.original.soldAt),
+    meta: {
+      headerClassName: "text-right",
+      cellClassName: "text-right text-muted-foreground tabular-nums",
+      skeletonClassName: "ml-auto w-24",
+    } satisfies DataTableColumnMeta,
+  },
+];
 
 export function DashboardSalesTableSection({ office }: DashboardSalesTableSectionProps) {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<SalesSortBy>("soldAt");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
-  const [page, setPage] = useState(1);
+  const [sorting, setSorting] = useState<SortingState>([{ id: "soldAt", desc: true }]);
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  });
   const [prevOffice, setPrevOffice] = useState(office);
   const [attempt, setAttempt] = useState(0);
   const [sortAnnouncement, setSortAnnouncement] = useState("");
 
   if (prevOffice !== office) {
     setPrevOffice(office);
-    setPage(1);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
   }
 
   useEffect(() => {
@@ -137,13 +175,19 @@ export function DashboardSalesTableSection({ office }: DashboardSalesTableSectio
 
     const timer = window.setTimeout(() => {
       setDebouncedSearch(nextSearch);
-      setPage(1);
+      setPagination((current) => ({ ...current, pageIndex: 0 }));
     }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timer);
     };
   }, [searchInput, debouncedSearch]);
+
+  const activeSort = sorting[0];
+  const parsedSortBy = salesSortBySchema.safeParse(activeSort?.id);
+  const sortBy: SalesSortBy = parsedSortBy.success ? parsedSortBy.data : "soldAt";
+  const sortOrder: SortOrder = activeSort?.desc ? "desc" : "asc";
+  const page = pagination.pageIndex + 1;
 
   const requestKey = `${office ?? "all"}:${debouncedSearch}:${category}:${sortBy}:${sortOrder}:${page}:${attempt}`;
   const [requestState, setRequestState] = useState<RequestState | null>(null);
@@ -155,7 +199,7 @@ export function DashboardSalesTableSection({ office }: DashboardSalesTableSectio
       const result = await fetchSalesList(
         {
           page,
-          pageSize: PAGE_SIZE,
+          pageSize: pagination.pageSize,
           search: debouncedSearch || undefined,
           office,
           category: category === "all" ? undefined : category,
@@ -177,39 +221,70 @@ export function DashboardSalesTableSection({ office }: DashboardSalesTableSectio
     return () => {
       controller.abort();
     };
-  }, [office, debouncedSearch, category, sortBy, sortOrder, page, requestKey]);
+  }, [office, debouncedSearch, category, sortBy, sortOrder, page, pagination.pageSize, requestKey]);
 
   const isLoading = requestState?.requestKey !== requestKey;
   const activeResult = isLoading ? null : requestState.result;
   const data = activeResult?.ok ? activeResult.data : null;
   const hasActiveFilters = searchInput.trim().length > 0 || category !== "all";
 
-  function handleSort(field: SalesSortBy) {
-    const nextOrder: SortOrder = sortBy === field && sortOrder === "asc" ? "desc" : "asc";
-    setSortBy(field);
-    setSortOrder(nextOrder);
-    setPage(1);
-    setSortAnnouncement(
-      `Sorted by ${COLUMN_LABELS[field]}, ${nextOrder === "asc" ? "ascending" : "descending"}`,
-    );
+  function handleSortingChange(updater: SortingState | ((prev: SortingState) => SortingState)) {
+    const nextSorting = typeof updater === "function" ? updater(sorting) : updater;
+    const nextPrimary = nextSorting[0];
+    setSorting(nextSorting);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
+
+    if (nextPrimary) {
+      const parsedField = salesSortBySchema.safeParse(nextPrimary.id);
+      if (parsedField.success) {
+        setSortAnnouncement(
+          `Sorted by ${COLUMN_LABELS[parsedField.data]}, ${nextPrimary.desc ? "descending" : "ascending"}`,
+        );
+      }
+    }
   }
 
   function handleCategoryChange(value: string) {
     setCategory(value);
-    setPage(1);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
   }
 
   function handleClearFilters() {
     setSearchInput("");
     setDebouncedSearch("");
     setCategory("all");
-    setPage(1);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
   }
 
   const totalItems = data?.pagination.totalItems ?? 0;
   const totalPages = data?.pagination.totalPages ?? 0;
-  const rangeStart = totalItems === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const rangeEnd = Math.min(page * PAGE_SIZE, totalItems);
+  const rangeStart = totalItems === 0 ? 0 : (page - 1) * pagination.pageSize + 1;
+  const rangeEnd = Math.min(page * pagination.pageSize, totalItems);
+
+  const emptyState = (
+    <div className="flex flex-col items-center justify-center gap-2 py-8">
+      <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <TableProperties className="size-5" />
+      </div>
+      <p className="text-sm font-medium text-foreground">No sales records found</p>
+      <p className="max-w-sm text-xs text-muted-foreground">
+        {hasActiveFilters
+          ? "Try adjusting your search query or category filter."
+          : "No sales transactions are available for the selected office scope."}
+      </p>
+      {hasActiveFilters ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleClearFilters}
+          className="mt-1"
+        >
+          Clear filters
+        </Button>
+      ) : null}
+    </div>
+  );
 
   return (
     <Card>
@@ -279,157 +354,22 @@ export function DashboardSalesTableSection({ office }: DashboardSalesTableSectio
             </AlertDescription>
           </Alert>
         ) : (
-          <div
-            role="region"
-            aria-labelledby="sales-table-heading"
-            aria-busy={isLoading}
-            tabIndex={0}
-            className="overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Table aria-labelledby="sales-table-heading" className="min-w-[780px]">
-              <TableHeader>
-                <TableRow>
-                  <SortableHeader
-                    field="productName"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    onSort={handleSort}
-                  />
-                  <SortableHeader
-                    field="category"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    onSort={handleSort}
-                  />
-                  <TableHead scope="col">Office</TableHead>
-                  <SortableHeader
-                    field="quantity"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    align="right"
-                    onSort={handleSort}
-                  />
-                  <SortableHeader
-                    field="unitPrice"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    align="right"
-                    onSort={handleSort}
-                  />
-                  <SortableHeader
-                    field="discount"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    align="right"
-                    onSort={handleSort}
-                  />
-                  <SortableHeader
-                    field="total"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    align="right"
-                    onSort={handleSort}
-                  />
-                  <SortableHeader
-                    field="soldAt"
-                    activeSortBy={sortBy}
-                    activeSortOrder={sortOrder}
-                    align="right"
-                    onSort={handleSort}
-                  />
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {isLoading ? (
-                  SKELETON_ROWS.map((rowKey) => (
-                    <TableRow key={rowKey}>
-                      <TableCell>
-                        <Skeleton className="h-4 w-44" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-24 rounded-full" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-16 rounded-full" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Skeleton className="ml-auto h-4 w-10" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Skeleton className="ml-auto h-4 w-20" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Skeleton className="ml-auto h-4 w-20" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Skeleton className="ml-auto h-4 w-24" />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Skeleton className="ml-auto h-4 w-24" />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : data && data.data.length > 0 ? (
-                  data.data.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.productName}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{item.category}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{formatOfficeLabel(item.officeCode)}</Badge>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatInteger(item.quantity)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatIdr(item.unitPrice)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatIdr(item.discount)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {formatIdr(item.total)}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground tabular-nums">
-                        {formatDate(item.soldAt)}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                          <TableProperties className="size-5" />
-                        </div>
-                        <p className="text-sm font-medium text-foreground">
-                          No sales records found
-                        </p>
-                        <p className="max-w-sm text-xs text-muted-foreground">
-                          {hasActiveFilters
-                            ? "Try adjusting your search query or category filter."
-                            : "No sales transactions are available for the selected office scope."}
-                        </p>
-                        {hasActiveFilters ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={handleClearFilters}
-                            className="mt-1"
-                          >
-                            Clear filters
-                          </Button>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+          <DataTable
+            columns={salesColumns}
+            data={data?.data ?? []}
+            ariaLabelledBy="sales-table-heading"
+            manualSorting
+            sorting={sorting}
+            onSortingChange={handleSortingChange}
+            manualPagination
+            pageCount={totalPages}
+            pagination={pagination}
+            onPaginationChange={setPagination}
+            isLoading={isLoading}
+            skeletonRowCount={pagination.pageSize}
+            emptyState={emptyState}
+            tableClassName="min-w-[780px]"
+          />
         )}
       </CardContent>
 
@@ -459,7 +399,12 @@ export function DashboardSalesTableSection({ office }: DashboardSalesTableSectio
                 variant="outline"
                 size="sm"
                 disabled={isLoading || page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                onClick={() =>
+                  setPagination((current) => ({
+                    ...current,
+                    pageIndex: Math.max(0, current.pageIndex - 1),
+                  }))
+                }
               >
                 <ChevronLeft className="size-4" />
                 Previous
@@ -469,7 +414,12 @@ export function DashboardSalesTableSection({ office }: DashboardSalesTableSectio
                 variant="outline"
                 size="sm"
                 disabled={isLoading || totalPages === 0 || page >= totalPages}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() =>
+                  setPagination((current) => ({
+                    ...current,
+                    pageIndex: current.pageIndex + 1,
+                  }))
+                }
               >
                 Next
                 <ChevronRight className="size-4" />
