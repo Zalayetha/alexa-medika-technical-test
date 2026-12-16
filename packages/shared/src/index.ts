@@ -102,3 +102,62 @@ export const salesSummaryResponseSchema = z.object({
   byOffice: z.array(salesByOfficeItemSchema),
 });
 export type SalesSummaryResponse = z.infer<typeof salesSummaryResponseSchema>;
+
+export const SALES_SORT_FIELDS = [
+  "soldAt",
+  "productName",
+  "category",
+  "quantity",
+  "unitPrice",
+  "discount",
+  "total",
+] as const;
+export const salesSortBySchema = z.enum(SALES_SORT_FIELDS);
+export type SalesSortBy = z.infer<typeof salesSortBySchema>;
+
+export const SORT_ORDERS = ["asc", "desc"] as const;
+export const sortOrderSchema = z.enum(SORT_ORDERS);
+export type SortOrder = z.infer<typeof sortOrderSchema>;
+
+export const salesListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  search: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  office: officeSchema.optional(),
+  category: z.string().trim().min(1).optional(),
+  sortBy: salesSortBySchema.default("soldAt"),
+  sortOrder: sortOrderSchema.default("desc"),
+});
+export type SalesListQuery = z.infer<typeof salesListQuerySchema>;
+
+export const salesItemSchema = z.object({
+  id: z.string().uuid(),
+  officeCode: officeSchema,
+  officeName: z.string(),
+  productName: z.string(),
+  category: z.string(),
+  quantity: z.number().int().positive(),
+  unitPrice: z.number().int().nonnegative(),
+  discount: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  soldAt: z.string().datetime(),
+});
+export type SalesItem = z.infer<typeof salesItemSchema>;
+
+export const salesPaginationSchema = z.object({
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1).max(100),
+  totalItems: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+});
+export type SalesPagination = z.infer<typeof salesPaginationSchema>;
+
+export const salesListResponseSchema = z.object({
+  data: z.array(salesItemSchema),
+  pagination: salesPaginationSchema,
+});
+export type SalesListResponse = z.infer<typeof salesListResponseSchema>;
