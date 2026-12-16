@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { createAuthRoutes } from "./auth/routes";
 import { createSalesRoutes } from "./sales/routes";
+import { createUsersRoutes } from "./users/routes";
 
 export interface CreateAppOptions {
   db: Database;
@@ -46,6 +47,8 @@ export function createApp(options: CreateAppOptions) {
   );
 
   v1.route("/sales", createSalesRoutes(options.db, options.jwtSecret));
+
+  v1.route("/users", createUsersRoutes(options.db, options.jwtSecret));
 
   app.route("/api/v1", v1);
 

@@ -66,6 +66,25 @@ export function clearSessionCookie(c: Context, cookieSecure: boolean): void {
   });
 }
 
+export function toUserSummary(
+  row: typeof users.$inferSelect,
+  assignedOffices: Office[],
+): UserSummary {
+  return {
+    id: row.id,
+    email: row.email,
+    offices: assignedOffices.toSorted((a, b) => a.localeCompare(b)),
+    permissions: {
+      canViewCharts: row.allowDashboardChart,
+      canViewTable: row.allowDashboardTable,
+      canViewComponentLibrary: row.allowComponentLibrary,
+      canManageUsers: row.allowUserManagement,
+    },
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 function hydrateJoinedRows(
   rows: Array<{ user: typeof users.$inferSelect; officeCode: string | null }>,
 ): UserWithPasswordHash | null {
@@ -74,24 +93,12 @@ function hydrateJoinedRows(
     return null;
   }
 
-  const assignedOffices: Office[] = rows
-    .flatMap((row) => (row.officeCode ? [officeSchema.parse(row.officeCode)] : []))
-    .toSorted((a, b) => a.localeCompare(b));
+  const assignedOffices: Office[] = rows.flatMap((row) =>
+    row.officeCode ? [officeSchema.parse(row.officeCode)] : [],
+  );
 
   return {
-    user: {
-      id: first.user.id,
-      email: first.user.email,
-      offices: assignedOffices,
-      permissions: {
-        canViewCharts: first.user.allowDashboardChart,
-        canViewTable: first.user.allowDashboardTable,
-        canViewComponentLibrary: first.user.allowComponentLibrary,
-        canManageUsers: first.user.allowUserManagement,
-      },
-      createdAt: first.user.createdAt.toISOString(),
-      updatedAt: first.user.updatedAt.toISOString(),
-    },
+    user: toUserSummary(first.user, assignedOffices),
     passwordHash: first.user.passwordHash,
   };
 }
