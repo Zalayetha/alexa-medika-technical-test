@@ -105,6 +105,16 @@ export {
   useSidebar,
 } from "./components/sidebar";
 export { Skeleton } from "./components/skeleton";
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./components/table";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip";
 export { useIsMobile } from "./hooks/use-mobile";
 export { cn } from "./lib/utils";
