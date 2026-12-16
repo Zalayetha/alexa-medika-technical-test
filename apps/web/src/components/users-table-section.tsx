@@ -149,7 +149,7 @@ function createUserColumns(
     {
       id: "actions",
       enableSorting: false,
-      header: () => <span className="sr-only">Actions</span>,
+      header: "Action",
       cell: ({ row }) => {
         const target = row.original;
         const isCurrentUser = target.id === currentUserId;
@@ -184,7 +184,7 @@ function createUserColumns(
                     </Button>
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>You cannot delete your own account</TooltipContent>
+                <TooltipContent side="bottom">You cannot delete your own account</TooltipContent>
               </Tooltip>
             ) : (
               <Button
@@ -389,7 +389,7 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
   return (
     <>
       <Card>
-        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="gap-4">
           <div className="space-y-1">
             <h2 id="users-table-heading" className="text-base leading-none font-semibold">
               Users
@@ -399,35 +399,37 @@ export function UsersTableSection({ currentUserId }: UsersTableSectionProps) {
             </CardDescription>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:w-[240px]">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search by email..."
-                aria-label="Search users"
-                className="pl-8"
-              />
-            </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-[240px]">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search by email..."
+                  aria-label="Search users"
+                  className="pl-8"
+                />
+              </div>
 
-            <Select value={officeFilter} onValueChange={handleOfficeChange}>
-              <SelectTrigger aria-label="Filter by office" className="w-full sm:w-[155px]">
-                <SelectValue placeholder="All Offices" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Offices</SelectItem>
-                {OFFICES.map((office) => (
-                  <SelectItem key={office} value={office}>
-                    {formatOfficeLabel(office)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <Select value={officeFilter} onValueChange={handleOfficeChange}>
+                <SelectTrigger aria-label="Filter by office" className="w-full sm:w-[155px]">
+                  <SelectValue placeholder="All Offices" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Offices</SelectItem>
+                  {OFFICES.map((office) => (
+                    <SelectItem key={office} value={office}>
+                      {formatOfficeLabel(office)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <Button type="button" onClick={handleOpenCreate} className="w-full sm:w-auto">
               <Plus className="size-4" />
